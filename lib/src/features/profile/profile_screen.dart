@@ -2,307 +2,337 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import '../../core/app_colors.dart';
-import '../../core/app_text_styles.dart';
-import '../../core/widgets/dp_button.dart';
-import '../../core/widgets/dp_text_field.dart';
+import '../../core/widgets/docdash_glass_card.dart';
 import '../../state/auth_provider.dart';
-import '../../models/user_model.dart';
+import '../../state/theme_provider.dart';
 
-class ProfileScreen extends StatefulWidget {
+class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
 
-  @override
-  State<ProfileScreen> createState() => _ProfileScreenState();
-}
-
-class _ProfileScreenState extends State<ProfileScreen> {
-  final _nameCtrl = TextEditingController();
-  final _emailCtrl = TextEditingController();
-  final _phoneCtrl = TextEditingController();
-  bool _isEditing = false;
-  bool _isSaving = false;
-
-  @override
-  void initState() {
-    super.initState();
-    final user = context.read<AuthProvider>().user;
-    if (user != null) {
-      _nameCtrl.text = user.name;
-      _emailCtrl.text = user.email;
-      _phoneCtrl.text = user.phone;
-    }
-  }
-
-  @override
-  void dispose() {
-    _nameCtrl.dispose();
-    _emailCtrl.dispose();
-    _phoneCtrl.dispose();
-    super.dispose();
-  }
-
-  Future<void> _save() async {
-    setState(() => _isSaving = true);
-    final auth = context.read<AuthProvider>();
-    final updated = auth.user!.copyWith(
-      name: _nameCtrl.text.trim(),
-      phone: _phoneCtrl.text.trim(),
+  void _showLogoutDialog(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          title: const Text('Log Out', style: TextStyle(fontWeight: FontWeight.bold)),
+          content: const Text('Are you sure you want to sign out of your DocDash account?'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: () {
+                Navigator.pop(context);
+                context.read<AuthProvider>().signOut();
+                context.go('/login');
+              },
+              style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
+              child: const Text('Log Out'),
+            ),
+          ],
+        );
+      },
     );
-    await auth.updateProfile(updated);
-    if (mounted) {
-      setState(() {
-        _isSaving = false;
-        _isEditing = false;
-      });
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Profile updated successfully'),
-          backgroundColor: AppColors.primary,
-        ),
-      );
-    }
+  }
+
+  void _showInfoModal(BuildContext context, String title, String body) {
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (context) {
+        return Container(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 12),
+              Text(body, style: const TextStyle(fontSize: 14, height: 1.5)),
+              const SizedBox(height: 24),
+              ElevatedButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Close'),
+              ),
+            ],
+          ),
+        );
+      },
+    );
   }
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final auth = context.watch<AuthProvider>();
+    final themeProv = context.watch<ThemeProvider>();
     final user = auth.user;
+    final userName = user?.name ?? 'Alex Johnson';
+    final userEmail = user?.email ?? 'alex.johnson@example.com';
 
     return Scaffold(
-      backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: Text('Profile', style: AppTextStyles.headingSmall),
-        actions: [
-          TextButton(
-            onPressed: () => setState(() => _isEditing = !_isEditing),
-            child: Text(
-              _isEditing ? 'Cancel' : 'Edit',
-              style: AppTextStyles.bodyMedium.copyWith(color: AppColors.blue),
-            ),
-          ),
-        ],
+        title: const Text('My Profile'),
       ),
-      body: SingleChildScrollView(
-        child: Column(
-          children: [
-            _buildProfileHeader(user),
-            const SizedBox(height: 8),
-            Padding(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  DPTextField(
-                    controller: _nameCtrl,
-                    label: 'Name',
-                    prefixIcon: const Icon(Icons.person_outlined),
-                    enabled: _isEditing,
-                  ),
-                  const SizedBox(height: 16),
-                  DPTextField(
-                    controller: _emailCtrl,
-                    label: 'Email',
-                    prefixIcon: const Icon(Icons.email_outlined),
-                    enabled: false,
-                    keyboardType: TextInputType.emailAddress,
-                  ),
-                  const SizedBox(height: 16),
-                  DPTextField(
-                    controller: _phoneCtrl,
-                    label: 'Mobile Number',
-                    prefixIcon: const Icon(Icons.phone_outlined),
-                    enabled: _isEditing,
-                    keyboardType: TextInputType.phone,
-                  ),
-                  const SizedBox(height: 16),
-                  DPTextField(
-                    controller: TextEditingController(
-                        text: 'Kuasha, Khulna, Bangladesh'),
-                    label: 'Location',
-                    prefixIcon: const Icon(Icons.location_on_outlined),
-                    enabled: false,
-                  ),
-                  if (_isEditing) ...[
-                    const SizedBox(height: 24),
-                    DPButton(
-                      label: 'Save Changes',
-                      isLoading: _isSaving,
-                      onPressed: _save,
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            children: [
+              // User Card Header
+              DocDashGlassCard(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  children: [
+                    Stack(
+                      children: [
+                        Container(
+                          width: 80,
+                          height: 80,
+                          decoration: const BoxDecoration(
+                            shape: BoxShape.circle,
+                            gradient: LinearGradient(colors: AppColors.primaryGradient),
+                          ),
+                          child: Center(
+                            child: Text(
+                              userName.isNotEmpty ? userName[0].toUpperCase() : 'A',
+                              style: const TextStyle(color: Colors.white, fontSize: 36, fontWeight: FontWeight.bold),
+                            ),
+                          ),
+                        ),
+                        Positioned(
+                          right: 0,
+                          bottom: 0,
+                          child: Container(
+                            padding: const EdgeInsets.all(6),
+                            decoration: const BoxDecoration(
+                              color: AppColors.primary,
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(Icons.edit_rounded, color: Colors.white, size: 14),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      userName,
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                        color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      userEmail,
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: AppColors.accent.withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.verified_rounded, color: AppColors.accent, size: 16),
+                          SizedBox(width: 6),
+                          Text(
+                            'DocDash Premium Member',
+                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.accent),
+                          ),
+                        ],
+                      ),
                     ),
                   ],
-                  const SizedBox(height: 28),
-                  _buildMenuItems(context, auth),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildProfileHeader(UserModel? user) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          colors: [AppColors.blue, AppColors.blueLight],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-      ),
-      child: Column(
-        children: [
-          Stack(
-            children: [
-              CircleAvatar(
-                radius: 44,
-                backgroundColor: Colors.white,
-                child: user != null
-                    ? Text(
-                        _initials(user.name),
-                        style: AppTextStyles.headingLarge
-                            .copyWith(color: AppColors.blue),
-                      )
-                    : const Icon(Icons.person_rounded,
-                        size: 44, color: AppColors.blue),
-              ),
-              Positioned(
-                bottom: 0,
-                right: 0,
-                child: Container(
-                  padding: const EdgeInsets.all(6),
-                  decoration: const BoxDecoration(
-                    color: Colors.white,
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(Icons.camera_alt_rounded,
-                      size: 14, color: AppColors.blue),
                 ),
               ),
+
+              const SizedBox(height: 24),
+
+              // Menu Sections
+              _buildMenuSection(
+                title: 'Account Settings',
+                items: [
+                  _MenuItem(
+                    icon: Icons.person_outline_rounded,
+                    title: 'Personal Information',
+                    onTap: () => _showInfoModal(
+                      context,
+                      'Personal Information',
+                      'Full Name: $userName\nEmail: $userEmail\nPhone: +1 (555) 234-5678\nBlood Group: O+ Positive',
+                    ),
+                  ),
+                  _MenuItem(
+                    icon: Icons.medical_information_outlined,
+                    title: 'Medical History',
+                    onTap: () => _showInfoModal(
+                      context,
+                      'Medical History',
+                      'No known allergies.\nPrevious Checkup: Jan 2026.\nVaccinations: Up to date.',
+                    ),
+                  ),
+                  _MenuItem(
+                    icon: Icons.favorite_border_rounded,
+                    title: 'Saved Doctors',
+                    onTap: () => context.push('/search'),
+                  ),
+                  _MenuItem(
+                    icon: Icons.payment_rounded,
+                    title: 'Payment Methods & Wallet',
+                    onTap: () => _showInfoModal(
+                      context,
+                      'Payment Methods',
+                      'Default Card: Visa ending in •••• 4242\nDocDash Balance: \$25.00',
+                    ),
+                  ),
+                ],
+                isDark: isDark,
+              ),
+
+              const SizedBox(height: 16),
+
+              _buildMenuSection(
+                title: 'Preferences',
+                items: [
+                  _MenuItem(
+                    icon: Icons.notifications_none_rounded,
+                    title: 'Notification Settings',
+                    onTap: () => context.push('/notifications'),
+                  ),
+                  _MenuItem(
+                    icon: Icons.dark_mode_outlined,
+                    title: 'Dark Mode',
+                    trailing: Switch(
+                      value: themeProv.isDarkMode,
+                      activeTrackColor: AppColors.primary,
+                      onChanged: (val) => themeProv.toggleTheme(val),
+                    ),
+                  ),
+                ],
+                isDark: isDark,
+              ),
+
+              const SizedBox(height: 16),
+
+              _buildMenuSection(
+                title: 'Support & Legal',
+                items: [
+                  _MenuItem(
+                    icon: Icons.privacy_tip_outlined,
+                    title: 'Privacy Policy',
+                    onTap: () => _showInfoModal(context, 'Privacy Policy', 'DocDash encrypts all HIPAA-regulated data end-to-end.'),
+                  ),
+                  _MenuItem(
+                    icon: Icons.help_outline_rounded,
+                    title: 'Help & Support',
+                    onTap: () => _showInfoModal(context, 'Help & Support', 'Email us at support@docdash.com or call 1-800-DOCDASH.'),
+                  ),
+                ],
+                isDark: isDark,
+              ),
+
+              const SizedBox(height: 24),
+
+              // Logout Button
+              DocDashGlassCard(
+                onTap: () => _showLogoutDialog(context),
+                padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 20),
+                child: const Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.logout_rounded, color: AppColors.error, size: 22),
+                    SizedBox(width: 10),
+                    Text(
+                      'Log Out',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.error,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              const SizedBox(height: 32),
             ],
           ),
-          const SizedBox(height: 12),
-          Text(
-            user?.name ?? 'User',
-            style: AppTextStyles.headingSmall.copyWith(color: Colors.white),
-          ),
-          Text(
-            user?.email ?? '',
-            style: AppTextStyles.bodySmall.copyWith(color: Colors.white70),
-          ),
-        ],
+        ),
       ),
     );
   }
 
-  String _initials(String name) {
-    final parts = name.trim().split(' ');
-    if (parts.length >= 2) return '${parts[0][0]}${parts[1][0]}'.toUpperCase();
-    return name.substring(0, 2).toUpperCase();
-  }
-
-  Widget _buildMenuItems(BuildContext context, AuthProvider auth) {
+  Widget _buildMenuSection({
+    required String title,
+    required List<_MenuItem> items,
+    required bool isDark,
+  }) {
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _MenuItem(
-          icon: Icons.calendar_today_rounded,
-          label: 'My Appointment',
-          onTap: () => context.go('/appointments'),
+        Padding(
+          padding: const EdgeInsets.only(left: 4, bottom: 8),
+          child: Text(
+            title,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.bold,
+              color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
+            ),
+          ),
         ),
-        _MenuItem(
-          icon: Icons.settings_rounded,
-          label: 'Settings',
-          onTap: () => context.push('/settings'),
-        ),
-        _MenuItem(
-          icon: Icons.logout_rounded,
-          label: 'Log Out',
-          color: AppColors.error,
-          onTap: () async {
-            final confirm = await showDialog<bool>(
-              context: context,
-              builder: (_) => AlertDialog(
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16)),
-                title: const Text('Log Out'),
-                content: const Text(
-                    'Are you sure you want to log out?'),
-                actions: [
-                  TextButton(
-                    onPressed: () => Navigator.pop(context, false),
-                    child: const Text('Cancel'),
+        DocDashGlassCard(
+          padding: EdgeInsets.zero,
+          child: Column(
+            children: items.map((item) {
+              final isLast = items.last == item;
+              return Column(
+                children: [
+                  ListTile(
+                    leading: Icon(item.icon, color: AppColors.primary),
+                    title: Text(
+                      item.title,
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
+                      ),
+                    ),
+                    trailing: item.trailing ?? const Icon(Icons.arrow_forward_ios_rounded, size: 16),
+                    onTap: item.onTap,
                   ),
-                  TextButton(
-                    onPressed: () => Navigator.pop(context, true),
-                    style: TextButton.styleFrom(
-                        foregroundColor: AppColors.error),
-                    child: const Text('Log Out'),
-                  ),
+                  if (!isLast) const Divider(height: 1),
                 ],
-              ),
-            );
-            if (confirm == true && context.mounted) {
-              auth.signOut();
-            }
-          },
+              );
+            }).toList(),
+          ),
         ),
       ],
     );
   }
 }
 
-class _MenuItem extends StatelessWidget {
+class _MenuItem {
   final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-  final Color? color;
+  final String title;
+  final VoidCallback? onTap;
+  final Widget? trailing;
 
   const _MenuItem({
     required this.icon,
-    required this.label,
-    required this.onTap,
-    this.color,
+    required this.title,
+    this.onTap,
+    this.trailing,
   });
-
-  @override
-  Widget build(BuildContext context) {
-    final c = color ?? AppColors.textDark;
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 12),
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(14),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.04),
-              blurRadius: 8,
-            ),
-          ],
-        ),
-        child: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: c.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Icon(icon, color: c, size: 20),
-            ),
-            const SizedBox(width: 14),
-            Text(label,
-                style: AppTextStyles.titleSmall.copyWith(color: c)),
-            const Spacer(),
-            Icon(Icons.arrow_forward_ios_rounded,
-                size: 14, color: c.withValues(alpha: 0.5)),
-          ],
-        ),
-      ),
-    );
-  }
 }

@@ -1,13 +1,13 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/appointment_model.dart';
 import '../models/user_model.dart';
 import '../models/models.dart';
-import '../services/supabase_service.dart';
+import '../services/firebase_service.dart';
 
 class AppointmentProvider extends ChangeNotifier {
-  final SupabaseService _service = SupabaseService.instance;
-  RealtimeChannel? _subscription;
+  final FirebaseService _service = FirebaseService.instance;
+  StreamSubscription? _subscription;
 
   List<AppointmentModel> _appointments = [];
   bool _isLoading = false;
@@ -37,9 +37,14 @@ class AppointmentProvider extends ChangeNotifier {
   bool get canConfirmBooking =>
       _bookingDoctor != null && _selectedDate != null && _selectedSlot != null;
 
-  // ─────────────────────────────────────────────────────────
-  // LOAD — called after login.  Uses role to pick the right query.
-  // ─────────────────────────────────────────────────────────
+  Future<void> fetchAppointments([String userId = 'guest_user']) async {
+    await loadAppointments(userId);
+  }
+
+  Future<void> bookAppointment(AppointmentModel appointment) async {
+    _appointments.insert(0, appointment);
+    notifyListeners();
+  }
 
   Future<void> loadAppointments(String userId, {UserRole role = UserRole.patient}) async {
     _isLoading = true;
@@ -52,7 +57,6 @@ class AppointmentProvider extends ChangeNotifier {
       } else {
         _appointments = await _service.fetchPatientAppointments();
       }
-      _setupRealtimeSubscription(userId, role);
     } catch (e) {
       _errorMessage = 'Could not load appointments: $e';
     } finally {
@@ -60,35 +64,6 @@ class AppointmentProvider extends ChangeNotifier {
       notifyListeners();
     }
   }
-
-  void _setupRealtimeSubscription(String userId, UserRole role) {
-    _subscription?.unsubscribe();
-    _subscription = _service.client
-        .channel('public:appointments:\${userId}')
-        .onPostgresChanges(
-            event: PostgresChangeEvent.all,
-            schema: 'public',
-            table: 'appointments',
-            callback: (payload) {
-              _refreshAppointmentsSilently(role);
-            })
-        .subscribe();
-  }
-
-  Future<void> _refreshAppointmentsSilently(UserRole role) async {
-    try {
-      if (role == UserRole.doctor) {
-        _appointments = await _service.fetchDoctorAppointments();
-      } else {
-        _appointments = await _service.fetchPatientAppointments();
-      }
-      notifyListeners();
-    } catch (_) {}
-  }
-
-  // ─────────────────────────────────────────────────────────
-  // BOOKING FLOW (patients)
-  // ─────────────────────────────────────────────────────────
 
   void startBooking(UserModel doctor) {
     _bookingDoctor = doctor;
@@ -135,14 +110,9 @@ class AppointmentProvider extends ChangeNotifier {
     }
   }
 
-  // ─────────────────────────────────────────────────────────
-  // PATIENT — cancel
-  // ─────────────────────────────────────────────────────────
-
   Future<void> cancelAppointment(String appointmentId) async {
     try {
       await _service.cancelAppointment(appointmentId);
-      // Update local state optimistically
       final idx = _appointments.indexWhere((a) => a.id == appointmentId);
       if (idx != -1) {
         _appointments[idx] = _appointments[idx].copyWith(
@@ -156,17 +126,12 @@ class AppointmentProvider extends ChangeNotifier {
     }
   }
 
-  // ─────────────────────────────────────────────────────────
-  // DOCTOR — accept / reject
-  // ─────────────────────────────────────────────────────────
-
   Future<void> updateAppointmentStatus(
     String appointmentId,
     AppointmentStatus status,
   ) async {
     try {
       await _service.updateAppointmentStatus(appointmentId, status);
-      // Optimistic update
       final idx = _appointments.indexWhere((a) => a.id == appointmentId);
       if (idx != -1) {
         _appointments[idx] = _appointments[idx].copyWith(status: status);
@@ -185,7 +150,7 @@ class AppointmentProvider extends ChangeNotifier {
 
   @override
   void dispose() {
-    _subscription?.unsubscribe();
+    _subscription?.cancel();
     super.dispose();
   }
 }

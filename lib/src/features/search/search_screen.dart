@@ -2,8 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import '../../core/app_colors.dart';
-import '../../core/app_text_styles.dart';
-import '../../core/widgets/dp_doctor_card.dart';
+import '../../core/widgets/docdash_text_field.dart';
+import '../../core/widgets/doctor_card.dart';
+import '../../core/widgets/empty_state.dart';
 import '../../state/doctor_provider.dart';
 
 class SearchScreen extends StatefulWidget {
@@ -14,243 +15,247 @@ class SearchScreen extends StatefulWidget {
 }
 
 class _SearchScreenState extends State<SearchScreen> {
-  final _searchCtrl = TextEditingController();
-  String _selectedArea = '';
-  String _selectedDate = '';
+  final TextEditingController _searchController = TextEditingController();
 
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<DoctorProvider>().loadData();
-    });
-  }
+  double _minRating = 4.0;
+  int _minExperience = 5;
+  String _selectedGender = 'Any';
 
   @override
   void dispose() {
-    _searchCtrl.dispose();
+    _searchController.dispose();
     super.dispose();
+  }
+
+  void _showFilterModal() {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (context) {
+        return StatefulBuilder(
+          builder: (context, setModalState) {
+            return Container(
+              padding: const EdgeInsets.all(24),
+              height: MediaQuery.of(context).size.height * 0.65,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text(
+                        'Filter Doctors',
+                        style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.close_rounded),
+                        onPressed: () => Navigator.pop(context),
+                      ),
+                    ],
+                  ),
+                  const Divider(),
+                  const SizedBox(height: 12),
+                  const Text('Minimum Rating', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                  Row(
+                    children: [3.5, 4.0, 4.5, 4.8].map((rating) {
+                      final isSelected = _minRating == rating;
+                      return Padding(
+                        padding: const EdgeInsets.only(right: 8, top: 8),
+                        child: ChoiceChip(
+                          label: Text('★ $rating+'),
+                          selected: isSelected,
+                          onSelected: (val) {
+                            setModalState(() => _minRating = rating);
+                            setState(() => _minRating = rating);
+                          },
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                  const SizedBox(height: 16),
+                  const Text('Minimum Experience', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                  Row(
+                    children: [1, 5, 8, 12].map((exp) {
+                      final isSelected = _minExperience == exp;
+                      return Padding(
+                        padding: const EdgeInsets.only(right: 8, top: 8),
+                        child: ChoiceChip(
+                          label: Text('$exp+ Years'),
+                          selected: isSelected,
+                          onSelected: (val) {
+                            setModalState(() => _minExperience = exp);
+                            setState(() => _minExperience = exp);
+                          },
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                  const SizedBox(height: 16),
+                  const Text('Gender Preference', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                  Row(
+                    children: ['Any', 'Male', 'Female'].map((gender) {
+                      final isSelected = _selectedGender == gender;
+                      return Padding(
+                        padding: const EdgeInsets.only(right: 8, top: 8),
+                        child: ChoiceChip(
+                          label: Text(gender),
+                          selected: isSelected,
+                          onSelected: (val) {
+                            setModalState(() => _selectedGender = gender);
+                            setState(() => _selectedGender = gender);
+                          },
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                  const Spacer(),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: () {
+                            setModalState(() {
+                              _minRating = 4.0;
+                              _minExperience = 0;
+                              _selectedGender = 'Any';
+                            });
+                            setState(() {
+                              _minRating = 4.0;
+                              _minExperience = 0;
+                              _selectedGender = 'Any';
+                            });
+                          },
+                          child: const Text('Reset All'),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: ElevatedButton(
+                          onPressed: () => Navigator.pop(context),
+                          child: const Text('Apply Filters'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
   }
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final doctorProv = context.watch<DoctorProvider>();
+    final doctors = doctorProv.doctors.where((d) {
+      if (d.rating < _minRating) return false;
+      if (d.experienceYears < _minExperience) return false;
+      return true;
+    }).toList();
 
     return Scaffold(
-      backgroundColor: AppColors.background,
       appBar: AppBar(
-        backgroundColor: AppColors.background,
-        elevation: 0,
-        leading: GestureDetector(
-          onTap: () => context.go('/home'),
-          child: const Icon(Icons.arrow_back_ios_rounded,
-              color: AppColors.textDark),
-        ),
-        title: Text('Search Here', style: AppTextStyles.headingSmall),
-        centerTitle: true,
+        title: const Text('Find Doctors'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.tune_rounded, color: AppColors.primary),
+            onPressed: _showFilterModal,
+          ),
+        ],
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Search Your', style: AppTextStyles.bodyMedium
-                .copyWith(color: AppColors.textLight)),
-            Text('Specialist', style: AppTextStyles.displayMedium),
-            const SizedBox(height: 24),
-            _buildSearchForm(doctorProv),
-            const SizedBox(height: 28),
-            _buildResultsList(doctorProv),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSearchForm(DoctorProvider doctorProv) {
-    return Column(
-      children: [
-        _searchField(
-          hint: 'Select Area',
-          icon: Icons.location_on_outlined,
-          value: _selectedArea,
-          onTap: () async {
-            setState(() => _selectedArea = 'Boston');
-          },
-        ),
-        const SizedBox(height: 14),
-        _searchField(
-          hint: 'Doctor, Specialist',
-          icon: Icons.person_search_outlined,
-          controller: _searchCtrl,
-          onChanged: doctorProv.search,
-        ),
-        const SizedBox(height: 14),
-        _searchField(
-          hint: 'Select Date',
-          icon: Icons.calendar_today_outlined,
-          value: _selectedDate,
-          onTap: () async {
-            final picked = await showDatePicker(
-              context: context,
-              initialDate: DateTime.now(),
-              firstDate: DateTime.now(),
-              lastDate: DateTime.now().add(const Duration(days: 90)),
-            );
-            if (picked != null) {
-              setState(() =>
-                  _selectedDate = '${picked.day}/${picked.month}/${picked.year}');
-            }
-          },
-        ),
-        const SizedBox(height: 20),
-        SizedBox(
-          width: double.infinity,
-          height: 52,
-          child: ElevatedButton(
-            onPressed: () {},
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.blue,
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: Column(
+            children: [
+              const SizedBox(height: 12),
+              DocDashTextField(
+                hintText: 'Search by doctor name, specialty, or clinic...',
+                controller: _searchController,
+                prefixIcon: Icons.search_rounded,
+                suffixIcon: _searchController.text.isNotEmpty
+                    ? IconButton(
+                        icon: const Icon(Icons.clear_rounded),
+                        onPressed: () {
+                          _searchController.clear();
+                          doctorProv.search('');
+                        },
+                      )
+                    : null,
+                onChanged: (q) => doctorProv.search(q),
               ),
-              elevation: 0,
-            ),
-            child: Text('Search', style: AppTextStyles.buttonText),
-          ),
-        ),
-      ],
-    );
-  }
+              const SizedBox(height: 16),
 
-  Widget _searchField({
-    required String hint,
-    required IconData icon,
-    String? value,
-    TextEditingController? controller,
-    VoidCallback? onTap,
-    void Function(String)? onChanged,
-  }) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        height: 52,
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: AppColors.border),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.04),
-              blurRadius: 8,
-            ),
-          ],
-        ),
-        child: Row(
-          children: [
-            Icon(icon, size: 20, color: AppColors.textLight),
-            const SizedBox(width: 12),
-            Expanded(
-              child: controller != null
-                  ? TextField(
-                      controller: controller,
-                      onChanged: onChanged,
-                      style: AppTextStyles.bodyMedium,
-                      decoration: InputDecoration(
-                        hintText: hint,
-                        hintStyle: AppTextStyles.bodyMedium
-                            .copyWith(color: AppColors.textHint),
-                        border: InputBorder.none,
-                        enabledBorder: InputBorder.none,
-                        focusedBorder: InputBorder.none,
-                        filled: false,
-                        contentPadding: EdgeInsets.zero,
-                      ),
-                    )
-                  : Text(
-                      (value ?? '').isEmpty ? hint : (value ?? ''),
-                      style: AppTextStyles.bodyMedium.copyWith(
-                        color: (value ?? '').isEmpty
-                            ? AppColors.textHint
-                            : AppColors.textDark,
-                      ),
+              // Filter info tag
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    '${doctors.length} Doctors Available',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                      color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
                     ),
-            ),
-          ],
+                  ),
+                  GestureDetector(
+                    onTap: _showFilterModal,
+                    child: Row(
+                      children: [
+                        const Icon(Icons.filter_list_rounded, size: 16, color: AppColors.primary),
+                        const SizedBox(width: 4),
+                        Text(
+                          '★ $_minRating+ • $_minExperience+ Yrs',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.primary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+
+              const SizedBox(height: 12),
+
+              Expanded(
+                child: doctors.isEmpty
+                    ? EmptyStateWidget(
+                        title: 'No Doctors Found',
+                        description: 'Try adjusting your search query or filter preferences.',
+                        buttonText: 'Reset Search',
+                        onButtonPressed: () {
+                          _searchController.clear();
+                          doctorProv.search('');
+                          setState(() {
+                            _minRating = 0;
+                            _minExperience = 0;
+                          });
+                        },
+                      )
+                    : ListView.builder(
+                        itemCount: doctors.length,
+                        itemBuilder: (context, index) {
+                          final doc = doctors[index];
+                          return DoctorCard(
+                            doctor: doc,
+                            onTap: () => context.push('/doctor/${doc.id}'),
+                          );
+                        },
+                      ),
+              ),
+            ],
+          ),
         ),
       ),
-    );
-  }
-
-  Widget _buildResultsList(DoctorProvider doctorProv) {
-    final doctors = doctorProv.doctors;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(
-              doctorProv.selectedCategory.isEmpty
-                  ? 'All Specialists'
-                  : 'All ${doctorProv.selectedCategory}',
-              style: AppTextStyles.headingSmall,
-            ),
-            Text('See All',
-                style: AppTextStyles.bodySmall
-                    .copyWith(color: AppColors.blue)),
-          ],
-        ),
-        const SizedBox(height: 16),
-        if (doctorProv.isLoading)
-          const Center(child: CircularProgressIndicator())
-        else if (doctors.isEmpty)
-          Center(
-            child: Column(
-              children: [
-                const Icon(Icons.search_off_rounded,
-                    size: 64, color: AppColors.textHint),
-                const SizedBox(height: 12),
-                Text('No doctors found',
-                    style: AppTextStyles.bodyMedium),
-              ],
-            ),
-          )
-        else
-          ...doctors
-              .map((d) => DPDoctorListTile(
-                    doctor: d,
-                    onTap: () => context.push('/doctor/${d.id}'),
-                  )),
-        const SizedBox(height: 24),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text('Available Doctor', style: AppTextStyles.headingSmall),
-            Text('See All',
-                style: AppTextStyles.bodySmall
-                    .copyWith(color: AppColors.blue)),
-          ],
-        ),
-        const SizedBox(height: 12),
-        SizedBox(
-          height: 200,
-          child: ListView.builder(
-            scrollDirection: Axis.horizontal,
-            itemCount: doctorProv.allDoctors.take(4).length,
-            itemBuilder: (_, i) {
-              final doc = doctorProv.allDoctors[i];
-              return DPDoctorCard(
-                doctor: doc,
-                onTap: () => context.push('/doctor/${doc.id}'),
-              );
-            },
-          ),
-        ),
-      ],
     );
   }
 }

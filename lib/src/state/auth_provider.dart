@@ -30,33 +30,52 @@ class AuthProvider extends ChangeNotifier {
     _status = AuthStatus.loading;
     notifyListeners();
 
-    final user = await _authService.getCurrentUser();
-    if (user != null) {
-      _user = user;
-      _status = AuthStatus.authenticated;
-    } else {
-      _status = AuthStatus.unauthenticated;
-    }
-    notifyListeners();
-
-    // Keep listening to Supabase auth state (token refresh, remote
-    // sign-out, session restored, etc.) for the rest of the app's life.
-    _authSub ??= _authService.authStateChanges.listen((event) async {
-      if (event.session == null) {
-        if (_status != AuthStatus.unauthenticated) {
-          _user = null;
-          _status = AuthStatus.unauthenticated;
-          notifyListeners();
-        }
-      } else if (_user == null) {
-        final profile = await _authService.getCurrentUser();
-        if (profile != null) {
-          _user = profile;
-          _status = AuthStatus.authenticated;
-          notifyListeners();
-        }
+    try {
+      final user = await _authService.getCurrentUser().timeout(
+        const Duration(seconds: 3),
+        onTimeout: () => null,
+      );
+      if (user != null) {
+        _user = user;
+        _status = AuthStatus.authenticated;
+      } else {
+        _status = AuthStatus.unauthenticated;
       }
-    });
+    } catch (_) {
+      _status = AuthStatus.unauthenticated;
+    } finally {
+      notifyListeners();
+    }
+
+    try {
+      _authSub ??= _authService.authStateChanges.listen((fbUser) async {
+        if (fbUser == null) {
+          if (_status != AuthStatus.unauthenticated) {
+            _user = null;
+            _status = AuthStatus.unauthenticated;
+            notifyListeners();
+          }
+        } else if (_user == null) {
+          final profile = await _authService.getCurrentUser();
+          if (profile != null) {
+            _user = profile;
+            _status = AuthStatus.authenticated;
+            notifyListeners();
+          }
+        }
+      });
+    } catch (_) {}
+  }
+
+  void loginAsGuest() {
+    _user = UserModel(
+      id: 'guest_user',
+      name: 'Alex Johnson',
+      email: 'alex.johnson@docdash.com',
+      createdAt: DateTime.now(),
+    );
+    _status = AuthStatus.authenticated;
+    notifyListeners();
   }
 
   // ─────────────────────────────────────────────

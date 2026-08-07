@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import '../models/user_model.dart';
 import '../models/models.dart';
-import '../services/supabase_service.dart';
+import '../services/firebase_service.dart';
 
 class DoctorProvider extends ChangeNotifier {
-  final SupabaseService _service = SupabaseService.instance;
+  final FirebaseService _service = FirebaseService.instance;
 
   List<UserModel> _doctors = [];
   List<UserModel> _filteredDoctors = [];

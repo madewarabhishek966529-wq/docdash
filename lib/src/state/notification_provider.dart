@@ -35,6 +35,29 @@ class NotificationProvider extends ChangeNotifier {
     _notifications = _service.notifications;
   }
 
+  List<NotificationModel> get notifications => _notifications;
+  bool get hasUnread => unreadCount > 0;
+
+  void markAllAsRead() {
+    markAllRead();
+  }
+
+  void markAsRead(String id) {
+    _notifications = _notifications
+        .map((n) => n.id == id
+            ? NotificationModel(
+                id: n.id,
+                title: n.title,
+                body: n.body,
+                timestamp: n.timestamp,
+                isRead: true,
+                type: n.type,
+              )
+            : n)
+        .toList();
+    notifyListeners();
+  }
+
   void markAllRead() {
     _notifications = _notifications
         .map((n) => NotificationModel(
